@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWERVE — Curve-Shot Soccer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #0b1f14;
+    color: #f1f5f9;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow: hidden;
+  }
+  #hud {
+    width: 960px;
+    max-width: 100vw;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 6px 8px;
+  }
+  #score {
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  #score .ember { color: #fb923c; }
+  #score .azure { color: #60a5fa; }
+  #clock-box { text-align: center; }
+  #clock {
+    font-size: 30px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: #111827;
+    border: 2px solid #facc15;
+    border-radius: 8px;
+    padding: 2px 14px;
+    display: inline-block;
+  }
+  #phase-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #facc15;
+    margin-top: 2px;
+    min-height: 13px;
+  }
+  #bend-wrap {
+    width: 190px;
+    text-align: right;
+  }
+  #bend-wrap .bend-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #cbd5e1;
+  }
+  #bend-bar {
+    height: 12px;
+    background: #1f2937;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-top: 3px;
+  }
+  #bend-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #facc15, #fb923c);
+    transition: width 0.08s linear;
+  }
+  #bend-wrap.hot .bend-label { color: #facc15; }
+  #bend-wrap.hot #bend-bar { border-color: #facc15; box-shadow: 0 0 10px #facc15; }
+  #mute-btn {
+    background: #1f2937;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  #stage { position: relative; width: 960px; max-width: 100vw; }
+  #game {
+    display: block;
+    width: 960px;
+    max-width: 100vw;
+    height: auto;
+    background: #2f7a33;
+    border-radius: 6px;
+  }
+  #banner {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    transform: translate(-50%, -50%);
+    font-size: 52px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #facc15;
+    text-shadow: 0 4px 0 #7c2d12, 0 0 30px rgba(250, 204, 21, 0.7);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: rgba(4, 20, 10, 0.82);
+    border-radius: 6px;
+    text-align: center;
+    padding: 20px;
+  }
+  #end-overlay { display: none; }
+  .overlay h1 {
+    font-size: 54px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: #facc15;
+    text-shadow: 0 4px 0 #7c2d12;
+  }
+  .overlay h2 { font-size: 22px; font-weight: 700; color: #e2e8f0; }
+  .overlay p { font-size: 15px; line-height: 1.6; color: #cbd5e1; max-width: 620px; }
+  .overlay p b { color: #facc15; }
+  .overlay .teams { font-size: 17px; color: #fff; }
+  .overlay .teams .ember { color: #fb923c; font-weight: 800; }
+  .overlay .teams .azure { color: #60a5fa; font-weight: 800; }
+  .big-btn {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #111827;
+    background: #facc15;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 34px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #a16207;
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: none; }
+  #help {
+    width: 960px;
+    max-width: 100vw;
+    padding: 8px 6px 4px;
+    font-size: 13px;
+    color: #94a3b8;
+    text-align: center;
+    line-height: 1.7;
+  }
+  #help b { color: #e2e8f0; }
+  #debug-state { display: none; }
+</style>
+</head>
+<body>
+  <div id="hud">
+    <div id="score"><span class="ember">EMBER</span> 0 — 0 <span class="azure">AZURE</span></div>
+    <div id="clock-box">
+      <div id="clock">02:00</div>
+      <div id="phase-label"></div>
+    </div>
+    <div id="bend-wrap">
+      <div class="bend-label">BEND ⚡</div>
+      <div id="bend-bar"><div id="bend-fill"></div></div>
+      <button id="mute-btn" type="button">SOUND: ON</button>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game" width="960" height="600"></canvas>
+    <div id="banner"></div>
+
+    <div id="title-overlay" class="overlay">
+      <h1>SWERVE</h1>
+      <h2>Curve-Shot Soccer — bend it like you mean it</h2>
+      <p class="teams"><span class="ember">Ember FC</span> vs <span class="azure">Azure FC</span> · 3 v 3 · 2:00 match · golden goal if tied</p>
+      <p>The twist: <b>shoot, then hold ◀ or ▶ while the ball flies — and it bends.</b>
+      Curve it around the keeper and into the corner. The keeper dives at where a
+      straight ball would go. A bent ball goes somewhere else.</p>
+      <p><b>Move</b> WASD / arrows · <b>Sprint</b> Shift (stamina) · <b>Pass</b> X ·
+      <b>Shoot</b> Space or click · <b>Bend</b> hold ◀ ▶ mid-flight ·
+      <b>Restart</b> R · <b>Mute</b> M</p>
+      <button id="play-btn" class="big-btn" type="button">▶ KICK OFF</button>
+    </div>
+
+    <div id="end-overlay" class="overlay">
+      <h1 id="end-title">FULL TIME</h1>
+      <h2 id="end-score">Ember FC 0 — 0 Azure FC</h2>
+      <p id="end-note">The crowd goes home. The bend stays with you.</p>
+      <button id="again-btn" class="big-btn" type="button">↻ PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div id="help">
+    <b>WASD / arrows</b> move · <b>Shift</b> sprint · <b>X</b> pass · <b>Space / click</b> shoot ·
+    <b>hold ◀ ▶ after shooting</b> to BEND the ball · <b>R</b> restart
+  </div>
+  <div id="debug-state"></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
